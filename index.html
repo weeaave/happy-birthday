@@ -422,7 +422,7 @@
 
     <script>
         // --- АУДИО ---
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let audioCtx = null;
         
         // Простая мелодия Happy Birthday
         const tune = [
@@ -433,6 +433,7 @@
         const freqs = { 'G4': 392.00, 'A4': 440.00, 'B4': 493.88, 'C5': 523.25, 'D5': 587.33 };
 
         function playNote(freq, dur, time) {
+            if (!audioCtx || audioCtx.state !== 'running') return;
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = 'sine';
@@ -445,8 +446,15 @@
             osc.stop(time + dur);
         }
 
-        function playSong() {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
+        async function playSong() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            try {
+                audioCtx ??= new AudioContext();
+                if (audioCtx.state === 'suspended') await audioCtx.resume();
+            } catch (error) {
+                return;
+            }
             let now = audioCtx.currentTime;
             tune.forEach(t => {
                 playNote(freqs[t.n], t.d, now);
@@ -495,7 +503,7 @@
             }
             document.getElementById(ids[idx]).classList.add('candle-drop');
             // Небольшой "стук" при падении свечи
-            playNote(100 + (idx*20), 0.1, audioCtx.currentTime); 
+            playNote(100 + (idx*20), 0.1, audioCtx?.currentTime ?? 0);
             setTimeout(() => dropCandles(idx + 1), 200);
         }
 
